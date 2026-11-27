@@ -8,14 +8,26 @@
 <link rel="icon" type="image/png" href="images/alyx.png">
 
 <script>
+/* ---- Alyx theme toggle ---- */
 (function () {
-  const theme = localStorage.getItem("alyx_dark");
+    const root = document.documentElement;
+    const toggle = document.getElementById("tg");
 
-  if (theme === "1") {
-    document.documentElement.setAttribute("data-theme", "dark");
-  } else if (theme === "0") {
-    document.documentElement.setAttribute("data-theme", "light");
-  }
+    function applyTheme() {
+        const dark = localStorage.getItem("alyx_dark") === "1";
+
+        root.setAttribute("data-theme", dark ? "dark" : "light");
+    }
+
+    toggle.addEventListener("click", function () {
+        const current = localStorage.getItem("alyx_dark") === "1";
+        const next = current ? "0" : "1";
+
+        localStorage.setItem("alyx_dark", next);
+        applyTheme();
+    });
+
+    applyTheme();
 })();
 </script>
 
