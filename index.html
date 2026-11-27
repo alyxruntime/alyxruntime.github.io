@@ -3,7 +3,8 @@
 <head>
 <meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<title>alyxruntime</title>
+<title>Alyxruntime</title>
+<link rel="icon" type="image/png" href="images/alyx.png">
 <style>
 :root{--bg:#fff;--panel:#f5f6f8;--fg:#1d2330;--mut:#667085;--bd:#e1e4ea;--code:#f8f9fb;--hov:#eceef2;--pri:#3b5bdb;--err:#c92a2a;--warn:#d9822b;--ok:#2f9e44;--sel:#3b5bdb33;--k:#8e44ad;--s:#2b8a3e;--n:#d9480f;--c:#868e96;--f:#1c64c4;--b:#0b7285;--d:#a8741a;
 --a0:#1d2330;--a1:#c92a2a;--a2:#2b8a3e;--a3:#a8741a;--a4:#1c64c4;--a5:#9c36b5;--a6:#0b7285;--a7:#868e96;--a8:#495057;--a9:#e03131;--a10:#37b24d;--a11:#c99400;--a12:#339af0;--a13:#be4bdb;--a14:#15aabf;--a15:#adb5bd;
@@ -121,7 +122,7 @@ dialog small{display:block;color:var(--mut);margin-bottom:10px}
         <button onclick="$('#files').hidden^=1;ls(cwd)">Toggle files</button>
         <button onclick=theme()>Toggle dark mode</button>
         <button onclick="cells.forEach(c=>clearOut(c));save()">Clear all outputs</button>
-        <button href="https://alyxruntime.github.io/docs" >Documentation</button>
+        <button onclick="window.location.href='https://alyxruntime.github.io/docs'">Documentation</button>
       </div></div>
     </nav>
   </div>
