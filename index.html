@@ -460,7 +460,7 @@ let docs=[{t:'Untitled.ipynb',cells,cur:null}],ai=0;
 const stash=()=>{const d=docs[ai];if(d){d.cells=cells;d.t=$('#title').value;d.cur=cur}};
 
 /* ---------- Settings ---------- */
-const DEF={autoscroll:true,onlyOff:false,stopOnError:true,clearBefore:true,advance:true,confirmRestart:true,showTime:true,compact:false,fontSize:13,outH:520,confirmDel:false,pet:"off"};
+const DEF={autoscroll:true,onlyOff:false,stopOnError:true,clearBefore:true,advance:true,confirmRestart:true,showTime:true,compact:false,fontSize:13,outH:520,confirmDel:false,pet:"none"};
 let S={...DEF};
 try{
   const saved=JSON.parse(localStorage.alyx_set||'{}');
