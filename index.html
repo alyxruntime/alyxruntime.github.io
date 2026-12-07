@@ -439,6 +439,10 @@ body.nopet #pet {
     </label>
     <label class=opt>Editor font size (px) <input type=number data-k=fontSize min=10 max=24></label>
     <label class=opt>Max output height (px) <input type=number data-k=outH min=100 max=2000 step=50></label>
+    <h4>Notifications</h4>
+    <label class=opt><input type=checkbox data-k=notify> Notify me when a run finishes while I’m away</label>
+    <label class=opt>Only for runs longer than (s) <input type=number data-k=notifyAfter min=0 max=3600></label>
+    <small id=nmsg></small>
     <h4>Editing</h4>
     <label class=opt><input type=checkbox data-k=confirmDel> Confirm before deleting a cell</label>
     <div class=keys><kbd>Shift+Enter</kbd> run &amp; next · <kbd>Ctrl+Enter</kbd> run · <kbd>Alt+Enter</kbd> run &amp; insert below · <kbd>Ctrl+S</kbd> download .ipynb</div>
@@ -460,7 +464,7 @@ let docs=[{t:'Untitled.ipynb',cells,cur:null}],ai=0;
 const stash=()=>{const d=docs[ai];if(d){d.cells=cells;d.t=$('#title').value;d.cur=cur}};
 
 /* ---------- Settings ---------- */
-const DEF={autoscroll:true,onlyOff:false,stopOnError:true,clearBefore:true,advance:true,confirmRestart:true,showTime:true,compact:false,fontSize:13,outH:520,confirmDel:false,pet:"none"};
+const DEF={autoscroll:true,onlyOff:false,stopOnError:true,clearBefore:true,advance:true,confirmRestart:true,showTime:true,compact:false,fontSize:13,outH:520,confirmDel:false,pet:"none",notify:false,notifyAfter:10};
 let S={...DEF};
 try{
   const saved=JSON.parse(localStorage.alyx_set||'{}');
@@ -495,6 +499,7 @@ function openSet(){
   const d=$('#sdlg');
   d.querySelectorAll('[data-k]').forEach(i=>{const v=S[i.dataset.k];if(i.type=='checkbox')i.checked=!!v;else i.value=v});
   $('#dk').checked=document.body.classList.contains('dark');
+  $('#nmsg').textContent=S.notify&&window.Notification&&Notification.permission!='granted'?'The browser has not allowed notifications for this page. Untick and tick the box to ask again.':'';
   d.showModal();
 }
 function setSave(){try{localStorage.alyx_set=JSON.stringify(S)}catch(e){}}
@@ -503,8 +508,43 @@ $('#sdlg').addEventListener('input',e=>{
   const v=i.type=='checkbox'?i.checked:i.type=='number'?+i.value:i.value;
   if(i.type=='number'&&!(v>=+i.min&&v<=+i.max))return;
   S[k]=v;applyS();setSave();
+  if(k=='notify'){$('#nmsg').textContent='';if(v)askNotify(i)}
 });
 function resetSet(){S={...DEF};applyS();setSave();openSet()}
+
+/* ---------- Notifications ---------- */
+async function askNotify(box){
+  let p='unsupported';
+  if(window.Notification){try{p=await Notification.requestPermission()}catch(e){}}
+  if(p=='granted'){notify('Notifications are on','You will be told when a run finishes while you are away.');return}
+  S.notify=box.checked=false;setSave();
+  $('#nmsg').textContent=p=='unsupported'?'This browser does not support notifications.':'Notifications are blocked. Allow them in the browser’s site settings, then tick the box again.';
+}
+function notify(title,body,onclick){
+  if(!window.Notification||Notification.permission!='granted')return;
+  try{
+    const n=new Notification(title,{body,icon:'images/alyx.png',tag:'alyx-run'});
+    n.onclick=()=>{window.focus();n.close();if(onclick)onclick()};
+  }catch(e){}
+}
+const away=()=>document.hidden||!document.hasFocus();
+const PAGE=document.title;
+const seen=()=>{if(!document.hidden)document.title=PAGE};
+window.addEventListener('focus',seen);
+document.addEventListener('visibilitychange',seen);
+
+/* A "batch" lasts from the first queued cell until the queue is empty again */
+let batch=null;
+function batchEnd(b){
+  const secs=(performance.now()-b.t0)/1000;
+  if(b.stopped||!b.ran||!away())return;
+  document.title=(b.failed?'✗ ':'✓ ')+PAGE;
+  if(!S.notify||secs<S.notifyAfter)return;
+  const c=b.failed||b.last,d=docs.find((d,i)=>(i==ai?cells:d.cells).includes(c));
+  notify(b.failed?'Run failed':'Run finished',
+    (d?base(d===docs[ai]?$('#title').value:d.t)+' · ':'')+b.ran+' cell'+(b.ran>1?'s':'')+' · '+fmt(secs),
+    ()=>{const i=docs.indexOf(d);if(i<0)return;switchDoc(i);c.el.scrollIntoView({block:'center'})});
+}
 
 /* Forces tqdm.auto / tqdm.notebook to the plain-text version so bars render here */
 const BOOT=`import sys
@@ -837,8 +877,18 @@ async function exec(c){
     save();
     if(!$('#vars').hidden){clearTimeout(vt);vt=setTimeout(varsLoad,500)}
   }
+  return c.el.classList.contains('fail')?'fail':'ok';
 }
-const run=c=>{if(c.type!='code')return;c.el.classList.add('queued');q=q.then(()=>exec(c)).catch(()=>{})};
+const run=c=>{
+  if(c.type!='code')return;
+  c.el.classList.add('queued');
+  const b=batch||(batch={t0:performance.now(),pending:0,ran:0,failed:null,last:null,stopped:false});
+  b.pending++;
+  q=q.then(()=>exec(c)).catch(()=>'fail').then(r=>{
+    if(r){b.ran++;b.last=c;if(r=='fail')b.failed=b.failed||c}
+    if(!--b.pending){batch=null;batchEnd(b)}
+  });
+};
 async function runList(list){
   abort=false;all=S.stopOnError;
   const t0=performance.now(),n=list.filter(c=>c.type=='code').length;
@@ -853,6 +903,7 @@ const runAbove=c=>c&&runList(cells.slice(0,cells.indexOf(c)));
 const runBelow=c=>c&&runList(cells.slice(cells.indexOf(c)+1));
 async function intr(){
   abort=true;
+  if(batch)batch.stopped=true; // you stopped it yourself, so no notification
   try{await rt.interrupt()}catch(e){}
   q=q.then(()=>{abort=false;cells.forEach(c=>c.el.classList.remove('queued'))});
 }
