@@ -291,22 +291,8 @@ aside{background:var(--nb);border:0;border-radius:20px}
 @keyframes pulse{50%{opacity:.25}}
 body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
 
-/* crab running along the tab bar */
-/* pets running along the tab bar */
 #main {
   position: relative;
-}
-
-#tabs {
-  position: relative;
-  z-index: 10;
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 0;
-  background: var(--pg);
-  overflow-x: auto;
-  flex: none;
 }
 
 #pet {
@@ -318,7 +304,7 @@ body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
   width: auto;
   object-fit: contain;
   pointer-events: none;
-  z-index: 1;
+  z-index: 0;
   will-change: transform;
   image-rendering: auto;
   user-select: none;
