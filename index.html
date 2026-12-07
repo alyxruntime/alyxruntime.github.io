@@ -293,20 +293,27 @@ body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
 
 /* crab running along the tab bar */
 #main{position:relative}
-#pet{
-  position:absolute;
-  left:0;
-  top:0;
-  height:32px;
-  max-width:48px;
-  width:auto;
-  object-fit:contain;
-  pointer-events:none;
-  z-index:50;
-  will-change:transform;
-  image-rendering:auto;
-  user-select:none
+#pet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 32px;
+  max-width: 48px;
+  width: auto;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+  image-rendering: auto;
+  user-select: none;
 }
+
+#tabs .tab,
+#tabs .add {
+  position: relative;
+  z-index: 1;
+}
+  
 body.nopet #pet{display:none}
 </style>
 </head>
