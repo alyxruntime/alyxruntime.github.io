@@ -316,6 +316,22 @@ body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
 body.nopet #pet {
   display: none;
 }
+
+/* Colab-style forms */
+.form{display:none}
+.ed.hf{display:flex;flex-wrap:wrap}
+.ed.hf>.cm{flex:1 1 360px;min-width:0}
+.ed.hf>.form{display:block;flex:1 1 320px;min-width:0;padding:10px 16px 14px;border-left:1px solid var(--bd)}
+.ed.nocode>.cm{display:none}
+.ed.nocode>.form{border-left:0;padding-left:58px}
+.fh{display:flex;align-items:flex-start;gap:8px}
+.fh b{font-size:17px;margin-right:auto}
+.fh button{font-size:12px;color:var(--mut);white-space:nowrap}
+.fp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0}
+.fp>span:first-child{font:12px var(--mono);min-width:150px}
+.fp select,.fp input:not([type=checkbox]):not([type=range]){flex:1;min-width:160px;max-width:420px;padding:5px 8px;background:var(--code);color:var(--fg);border:1px solid var(--bd);border-radius:6px;font:13px Inter,system-ui,sans-serif}
+.fp input[type=range]{flex:1;max-width:320px;accent-color:var(--pri)}
+.fp input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri)}
 </style>
 </head>
 <body>
@@ -676,7 +692,7 @@ function hi(s){
 }
 
 /* ---------- Markdown ---------- */
-const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\[(.+?)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target=_blank rel=noopener>$1</a>');
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\[(.+?)\]\((https?:[^)\s]+)\)/g,(_,t,u)=>`<a href="${u.replace(/"/g,'%22')}" target=_blank rel=noopener>${t}</a>`);
 function md(s){
   const L=s.split('\n');let o='',i=0,list='';
   const close=()=>{if(list){o+=`</${list}>`;list=''}};
@@ -691,6 +707,103 @@ function md(s){
     else{close();o+=`<p>${inl(l)}</p>`}
   }
   close();return o;
+}
+
+/* ---------- Colab-style forms (#@title / #@markdown / #@param) ---------- */
+const PARAM=/^(\s*)([A-Za-z_]\w*)(\s*(?::[^=#]+)?=\s*)(.*?)(\s*#\s*@param\b\s*)(.*)$/;
+const unq=v=>{
+  v=v.trim();
+  const m=v.match(/^(["'])([\s\S]*)\1$/);
+  return m?m[2].replace(/\\(["'\\nt])/g,(_,c)=>c=='n'?'\n':c=='t'?'\t':c):v;
+};
+const fopts=s=>{const o={};for(const m of s.matchAll(/([\w-]+)["']?\s*:\s*("[^"]*"|'[^']*'|[^,}\s]+)/g))o[m[1]]=unq(m[2]);return o};
+function paramSpec(s){
+  let list=null;s=s.trim();
+  if(s[0]=='['){
+    const m=s.match(/^\[((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\]"'])*)\]/);
+    if(m){list=m[1].match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,\s][^,]*/g)||[];s=s.slice(m[0].length)}
+  }
+  return{list,o:fopts(s)};
+}
+function formParse(src){
+  const f={title:null,o:{},items:[]};
+  src.split('\n').forEach((l,line)=>{
+    let m;
+    if(m=l.match(/^\s*#\s*@title\b(.*)$/)){
+      const a=m[1].match(/^(.*?)(\{.*\})?\s*$/);
+      f.title=a[1].trim();Object.assign(f.o,fopts(a[2]||''));
+    }else if(m=l.match(/^\s*#\s*@markdown\b ?(.*)$/)){
+      const p=f.items[f.items.length-1];
+      p&&p.md!==undefined?p.md+='\n'+m[1]:f.items.push({md:m[1]});
+    }else if(m=l.match(PARAM))f.items.push({line,name:m[2],val:m[4].trim(),...paramSpec(m[6])});
+  });
+  return f.title!==null||f.items.length?f:null;
+}
+/* Write a new value back into the source line */
+function formSet(c,line,lit){
+  const L=c.src.split('\n'),m=L[line].match(PARAM);if(!m)return;
+  L[line]=m[1]+m[2]+m[3]+lit+m[5]+m[6];
+  c.src=c.t.value=L.join('\n');
+}
+function formControl(it,commit){
+  const{o,list,val}=it,type=o.type||'';
+  const quoted=/^["']/.test(val);
+  const el=(tag,props)=>Object.assign(document.createElement(tag),props);
+  const str=v=>type=='raw'?v:JSON.stringify(v);
+  const num=v=>{
+    let n=Number(v);if(String(v).trim()===''||!isFinite(n))return null;
+    if(type=='integer')return String(Math.trunc(n));
+    return type=='number'&&val.includes('.')&&Number.isInteger(n)?n+'.0':String(n);
+  };
+  if(list){
+    const lit=v=>list.find(x=>unq(x)===v)??(type=='raw'||!quoted?v:JSON.stringify(v));
+    const s=el('select',{}),values=list.map(unq),now=unq(val);
+    for(const v of values.includes(now)?values:[now,...values])s.add(new Option(v,v));
+    s.value=now;
+    if(String(o['allow-input'])!='true'){s.onchange=()=>commit(lit(s.value));return[s]}
+    const i=el('input',{type:'text',value:now,placeholder:'or type your own'});
+    s.onchange=()=>{i.value=s.value;commit(lit(s.value))};
+    i.onchange=()=>{if(![...s.options].some(x=>x.value===i.value))s.add(new Option(i.value,i.value));s.value=i.value;commit(lit(i.value))};
+    return[s,i];
+  }
+  if(type=='boolean'){
+    const i=el('input',{type:'checkbox',checked:val=='True'});
+    i.onchange=()=>commit(i.checked?'True':'False');return[i];
+  }
+  if(type=='slider'){
+    const i=el('input',{type:'range',min:o.min??0,max:o.max??100,step:o.step??1});i.value=val;
+    const out=el('span',{textContent:val});
+    i.oninput=()=>out.textContent=i.value;i.onchange=()=>commit(i.value);return[i,out];
+  }
+  if(type=='integer'||type=='number'){
+    const i=el('input',{type:'number',step:type=='integer'?1:'any',value:val});
+    i.onchange=()=>{const v=num(i.value);if(v!==null)commit(v)};return[i];
+  }
+  const i=el('input',{type:type=='date'?'date':'text',value:type=='raw'?val:unq(val)});
+  i.onchange=()=>commit(type||quoted?str(i.value):i.value);return[i];
+}
+function formBuild(c){
+  const box=c.el.querySelector('.form');if(!box)return;
+  const ed=box.parentElement,f=formParse(c.src);
+  box.replaceChildren();ed.classList.toggle('hf',!!f);
+  if(!f){ed.classList.remove('nocode');return}
+  if(c.hide===undefined)c.hide=f.o['display-mode']=='form';
+  ed.classList.toggle('nocode',c.hide);
+  const el=(tag,cls)=>Object.assign(document.createElement(tag),{className:cls||''});
+  const head=el('div','fh'),title=el('b'),tog=el('button');
+  title.textContent=f.title||'';tog.textContent=c.hide?'Show code':'Hide code';
+  tog.onclick=()=>{c.hide=!c.hide;ed.classList.toggle('nocode',c.hide);tog.textContent=c.hide?'Show code':'Hide code'};
+  head.append(title,tog);box.append(head);
+  for(const it of f.items){
+    if(it.md!==undefined){const d=el('div','md');d.innerHTML=md(it.md);box.append(d);continue}
+    const row=el('label','fp'),name=el('span');name.textContent=it.name;
+    row.append(name,...formControl(it,lit=>{
+      formSet(c,it.line,lit);it.val=lit;
+      c.sync();fit(c.t);save();
+      if(f.o.run=='auto'&&rt&&!c.el.classList.contains('queued'))run(c);
+    }));
+    box.append(row);
+  }
 }
 
 /* ---------- Terminal output ---------- */
@@ -784,16 +897,21 @@ function pick(c){
 function mk(c){
   const d=c.el=document.createElement('div'),code=c.type=='code';
   d.className='cell '+c.type;
-  d.innerHTML=`<div class=row><div class=gut>${code?'<button class=play title="Run (Shift+Enter)">'+ICO_PLAY+'</button><div class=n></div><div class=dur></div>':''}</div><div class=ed><div class=cm>${code?'<pre class=hl aria-hidden=true></pre>':''}<textarea spellcheck=false rows=1 aria-label="${code?'Code':'Text'} cell"></textarea></div>${code?'':'<div class=md></div>'}</div><div class=tools><button data-a=-1 title="Move up"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button data-a=1 title="Move down"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button><button data-a=x title="Delete cell"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button><div class=mm><button data-a=more title="More"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><circle cx=12 cy=5 r=1.6 fill=currentColor /><circle cx=12 cy=12 r=1.6 fill=currentColor /><circle cx=12 cy=19 r=1.6 fill=currentColor /></svg></button><div class=dd2><button data-a=from>Run this cell and below</button><button data-a=above>Run all above</button><button data-a=ins>Insert code cell below</button><button data-a=dup>Duplicate cell</button></div></div></div></div><div class=out><button class=clr title="Clear output">Clear</button><div class=oc></div></div><div class=ins><button data-i=code>+ Code</button><button data-i=text>+ Text</button></div>`;
+  d.innerHTML=`<div class=row><div class=gut>${code?'<button class=play title="Run (Shift+Enter)">'+ICO_PLAY+'</button><div class=n></div><div class=dur></div>':''}</div><div class=ed><div class=cm>${code?'<pre class=hl aria-hidden=true></pre>':''}<textarea spellcheck=false rows=1 aria-label="${code?'Code':'Text'} cell"></textarea></div>${code?'<div class=form></div>':'<div class=md></div>'}</div><div class=tools><button data-a=-1 title="Move up"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button data-a=1 title="Move down"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button><button data-a=x title="Delete cell"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button><div class=mm><button data-a=more title="More"><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><circle cx=12 cy=5 r=1.6 fill=currentColor /><circle cx=12 cy=12 r=1.6 fill=currentColor /><circle cx=12 cy=19 r=1.6 fill=currentColor /></svg></button><div class=dd2><button data-a=from>Run this cell and below</button><button data-a=above>Run all above</button><button data-a=ins>Insert code cell below</button><button data-a=dup>Duplicate cell</button></div></div></div></div><div class=out><button class=clr title="Clear output">Clear</button><div class=oc></div></div><div class=ins><button data-i=code>+ Code</button><button data-i=text>+ Text</button></div>`;
   const t=c.t=d.querySelector('textarea'),h=d.querySelector('.hl'),m=d.querySelector('.md');
   t.value=c.src;
   d.addEventListener('focusin',()=>pick(c));
   d.addEventListener('pointerdown',()=>pick(c));
-  const sync=()=>{if(h)h.innerHTML=hi(t.value)+'\n'};sync();
+  const sync=c.sync=()=>{if(h)h.innerHTML=hi(t.value)+'\n'};sync();
+  if(code){
+    formBuild(c);
+    // refit the editor when the form changes its width
+    let w=0;new ResizeObserver(()=>{if(t.clientWidth!=w){w=t.clientWidth;if(w)fit(t)}}).observe(t.parentElement);
+  }
   const view=()=>{if(m){m.innerHTML=md(c.src);m.hidden=false;t.hidden=true}};
   const edit=()=>{if(m){m.hidden=true;t.hidden=false}t.focus();fit(t)};
   if(m){m.ondblclick=edit;c.src?view():(m.hidden=true)}
-  t.oninput=()=>{c.src=t.value;fit(t);sync();save()};
+  t.oninput=()=>{c.src=t.value;fit(t);sync();if(code)formBuild(c);save()};
   t.onkeydown=e=>{
     if(e.key=='Tab'){e.preventDefault();document.execCommand('insertText',false,'    ')}
     else if(e.key=='Enter'&&e.altKey){
