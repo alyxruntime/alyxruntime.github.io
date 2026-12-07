@@ -291,8 +291,15 @@ aside{background:var(--nb);border:0;border-radius:20px}
 @keyframes pulse{50%{opacity:.25}}
 body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
 
+/* shi */
+
 #main {
   position: relative;
+}
+
+#tabs {
+  position: relative;
+  z-index: 1;
 }
 
 #pet {
@@ -304,15 +311,10 @@ body.drag #nb{outline:2px dashed var(--pri);outline-offset:-8px}
   width: auto;
   object-fit: contain;
   pointer-events: none;
-  z-index: 50;
+  z-index: 2;
   will-change: transform;
   image-rendering: auto;
   user-select: none;
-}
-
-#tabs {
-  position: relative;
-  z-index: 51;
 }
 
 body.nopet #pet {
