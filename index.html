@@ -207,8 +207,8 @@ header{padding:8px 16px 0}
 .bar button{display:inline-flex;align-items:center;color:var(--fg);padding:6px 12px;border-radius:99px}
 .bar svg{margin-right:7px;vertical-align:0}
 .bar .pill{background:var(--nb);padding:6px 14px}
-.bar .pri{background:color-mix(in srgb,var(--pri) 18%,transparent);color:var(--pri);font-weight:500}
-.bar .pri:hover{background:color-mix(in srgb,var(--pri) 28%,transparent)}
+.bar button.pri{background:color-mix(in srgb,var(--pri) 16%,transparent);color:var(--fg);font-weight:600}
+.bar button.pri:hover{background:color-mix(in srgb,var(--pri) 26%,transparent);color:var(--fg);opacity:1}
 .vr{width:1px;height:20px;background:var(--bd);margin:0 6px}
 .m.sp{display:flex;align-items:center}
 .sp>button{padding-right:4px;border-radius:99px 0 0 99px}
@@ -253,8 +253,8 @@ aside{background:var(--nb);border:0;border-radius:20px}
 .mm:hover .dd2,.mm:focus-within .dd2{display:block}
 .dd2 button{display:block;width:100%;text-align:left;padding:6px 12px;border-radius:7px;font-size:13px;color:var(--fg)}
 .out{background:transparent;border:1px solid var(--bd);border-radius:12px;box-shadow:none}
-.ins button{background:color-mix(in srgb,var(--pri) 20%,var(--nb));color:var(--pri);border-color:transparent;box-shadow:none;font-weight:500}
-.ins button:hover{filter:none;background:color-mix(in srgb,var(--pri) 32%,var(--nb))}
+.ins button{background:color-mix(in srgb,var(--pri) 16%,var(--nb));color:var(--fg);border:0;box-shadow:none;font-weight:600;font-size:12px;height:22px;padding:0 11px}
+.ins button:hover{filter:none;background:color-mix(in srgb,var(--pri) 26%,var(--nb));color:var(--fg)}
 #sb{background:var(--pg);border-top:0;padding:4px 14px;gap:6px;font-family:Inter,system-ui,sans-serif;font-size:13px}
 #sb button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:var(--fg);padding:5px 12px;border-radius:99px;font:13px Inter,system-ui,sans-serif}
 #sb button:hover,#sb button.on{background:var(--hov)}
@@ -269,8 +269,6 @@ aside{background:var(--nb);border:0;border-radius:20px}
 .cell .play{z-index:4;cursor:pointer}
 .bar{position:relative}
 .bar #pbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;z-index:2}
-.bar .pri{border:1px solid color-mix(in srgb,var(--pri) 55%,transparent)}
-.ins button{border:1px solid color-mix(in srgb,var(--pri) 55%,transparent)}
 @media(max-width:900px){.bar #pbtn{position:static;transform:none;margin-right:12px}}
 
 /* v4: multiple notebooks (tabs) */
